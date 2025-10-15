@@ -1,0 +1,38 @@
+# Lightweight config for sparse kernel + implicit engine benchmark (small)
+task: both  # kernel | engine | both
+sizes:
+  X: 128
+  Z: 128
+  Y: 128
+
+# Sparse Bernoulli masks for facts R and S
+sparsity:
+  p_r: 0.03
+  p_s: 0.03
+
+engine: implicit  # unrolled | implicit
+
+# Unrolled knobs kept for shape compatibility (ignored when engine=implicit)
+max_steps: 32
+tol: 1e-6
+
+# Implicit engine configuration
+implicit:
+  solver: anderson          # vanilla | anderson
+  anderson_m: 5
+  anderson_damping: 1.0
+  max_iters: 200
+  tol: 1e-6
+  lin_solve: neumann        # neumann | cg_normal
+  max_lin_iters: 64
+  lin_tol: 1e-6
+  lin_damping: 1.0
+
+# Kernel selection controls (used by both engines' compose step)
+kernels:
+  selection: auto           # auto | dense | sparse
+  sparse_threshold: 0.05
+
+trials: 5
+dtype: float32
+device: cpu

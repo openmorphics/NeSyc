@@ -1,0 +1,38 @@
+# Medium config for sparse kernel + implicit engine benchmark
+task: both  # kernel | engine | both
+sizes:
+  X: 512
+  Z: 1024
+  Y: 512
+
+# Sparse Bernoulli masks for facts R and S
+sparsity:
+  p_r: 0.01
+  p_s: 0.01
+
+engine: implicit  # unrolled | implicit
+
+# Unrolled knobs retained for shape compatibility (ignored when engine=implicit)
+max_steps: 32
+tol: 1e-6
+
+# Implicit engine configuration
+implicit:
+  solver: anderson          # vanilla | anderson
+  anderson_m: 5
+  anderson_damping: 1.0
+  max_iters: 300
+  tol: 1e-6
+  lin_solve: neumann        # neumann | cg_normal
+  max_lin_iters: 128
+  lin_tol: 1e-6
+  lin_damping: 1.0
+
+# Kernel selection controls
+kernels:
+  selection: auto
+  sparse_threshold: 0.05
+
+trials: 3
+dtype: float32
+device: cpu

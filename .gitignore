@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.python-version
+.venv/
+.env/
+build/
+dist/
+.eggs/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Rust
+target/
+Cargo.lock
+
+# OS/IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Maturin
+.maturin/
+*.so

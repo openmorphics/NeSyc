@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="100%" height="100%" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" preserveAspectRatio="xMidYMid meet">
+  <title id="title">NeuroSym Architecture: Components, data flow, and gradients</title>
+  <desc id="desc">High-level system architecture for a differentiable neuro-symbolic reasoning scaffold. Solid arrows depict forward data/truth tensor flow; dashed arrows depict gradient flow back to adapters and facts; dotted edges indicate future/prototype paths (e.g., Soft Unification integration). Modules: Facts/PredicateStore, Program & Rules, Kernel Selector (dense/sparse; backend python/rust), UnrolledEngine, ImplicitEngine (Anderson/Neumann-CG), ProofTracer (proofs, replay, hashes), Perception Adapters, Soft Unification (prototype), Rust Core (optional accelerated kernels), Tests/CI (monotonicity, gradcheck, parity), Benchmarks Harness.</desc>
+  <defs>
+    <style><![CDATA[
+      .bg { fill: #ffffff; }
+      .node { fill: #f9fafb; stroke: #cbd5e1; stroke-width: 2; rx: 10; ry: 10; }
+      .node-strong { fill: #eef2ff; stroke: #a5b4fc; }
+      .title { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 18px; fill: #111827; font-weight: 600; }
+      .label { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; fill: #111827; }
+      .small { font-size: 12px; fill: #374151; }
+      .lane { stroke: #e5e7eb; stroke-width: 1; }
+      .arrow { stroke: #2563eb; stroke-width: 2.5; fill: none; }
+      .arrow-grad { stroke: #10b981; stroke-width: 2.5; stroke-dasharray: 8 6; fill: none; }
+      .arrow-future { stroke: #6b7280; stroke-width: 2.5; stroke-dasharray: 2 6; fill: none; }
+      .arrow-monitor { stroke: #9ca3af; stroke-width: 1.8; fill: none; }
+      .legend-line { stroke-width: 3; }
+    ]]></style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowhead-green" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981"/>
+    </marker>
+    <marker id="arrowhead-gray" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#111827" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" x="0" y="0" width="1200" height="800" rx="12" ry="12" stroke="#e5e7eb" stroke-width="1"/>
+
+  <!-- Legend -->
+  <g transform="translate(880,20)">
+    <rect class="node" width="300" height="110" filter="url(#shadow)"/>
+    <text class="title" x="12" y="24">Legend</text>
+    <line class="legend-line arrow" x1="14" y1="44" x2="94" y2="44" marker-end="url(#arrowhead)"/>
+    <text class="label" x="106" y="48">Data flow (solid)</text>
+    <line class="legend-line arrow-grad" x1="14" y1="68" x2="94" y2="68" marker-end="url(#arrowhead-green)"/>
+    <text class="label" x="106" y="72">Gradients (dashed)</text>
+    <line class="legend-line arrow-future" x1="14" y1="92" x2="94" y2="92" marker-end="url(#arrowhead-gray)"/>
+    <text class="label" x="106" y="96">Future path (dotted)</text>
+  </g>
+
+  <!-- Nodes -->
+  <g id="perception" transform="translate(60,120)">
+    <rect class="node-strong" width="260" height="70" filter="url(#shadow)"/>
+    <text class="title" x="16" y="26">Perception Adapters</text>
+    <text class="small" x="16" y="48">Vision/Text → neural predicates</text>
+  </g>
+
+  <g id="facts" transform="translate(80,300)">
+    <rect class="node" width="220" height="70" filter="url(#shadow)"/>
+    <text class="title" x="16" y="26">Facts/PredicateStore</text>
+    <text class="small" x="16" y="48">Typed domains, dense/sparse</text>
+  </g>
+
+  <g id="program" transform="translate(450,70)">
+    <rect class="node" width="260" height="90" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">Program & Rules</text>
+    <text class="small" x="16" y="50">CopyRule / ComposeRule</text>
+    <text class="small" x="16" y="68">Soft semantics (t-norm/t-conorm)</text>
+  </g>
+
+  <g id="softuni" transform="translate(450,190)">
+    <rect class="node" width="260" height="60" filter="url(#shadow)"/>
+    <text class="title" x="16" y="26">Soft Unification</text>
+    <text class="small" x="16" y="46">Prototype (embedding similarity)</text>
+  </g>
+
+  <g id="kernel" transform="translate(480,310)">
+    <rect class="node" width="220" height="90" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">Kernel Selector</text>
+    <text class="small" x="16" y="50">dense / sparse</text>
+    <text class="small" x="16" y="68">backend: python / rust</text>
+  </g>
+
+  <g id="unrolled" transform="translate(780,260)">
+    <rect class="node" width="250" height="80" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">UnrolledEngine</text>
+    <text class="small" x="16" y="50">K steps; autograd graph</text>
+  </g>
+
+  <g id="implicit" transform="translate(780,360)">
+    <rect class="node" width="250" height="80" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">ImplicitEngine</text>
+    <text class="small" x="16" y="50">Anderson / Neumann-CG</text>
+  </g>
+
+  <g id="rustcore" transform="translate(1060,160)">
+    <rect class="node" width="120" height="70" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">Rust Core</text>
+    <text class="small" x="16" y="48">Accelerated kernels</text>
+  </g>
+
+  <g id="proof" transform="translate(900,520)">
+    <rect class="node" width="220" height="80" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">ProofTracer</text>
+    <text class="small" x="16" y="50">Proofs, replay, hashes</text>
+  </g>
+
+  <g id="tests" transform="translate(480,560)">
+    <rect class="node" width="220" height="80" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">Tests / CI</text>
+    <text class="small" x="16" y="50">Monotonicity, gradcheck, parity</text>
+  </g>
+
+  <g id="bench" transform="translate(80,560)">
+    <rect class="node" width="220" height="80" filter="url(#shadow)"/>
+    <text class="title" x="16" y="28">Benchmarks</text>
+    <text class="small" x="16" y="50">Harness & profiling</text>
+  </g>
+
+  <!-- Data flow arrows (solid) -->
+  <!-- Perception → Facts -->
+  <line class="arrow" x1="190" y1="190" x2="190" y2="300" marker-end="url(#arrowhead)"/>
+  <!-- Facts → Engines -->
+  <path class="arrow" d="M 300 335 C 360 335, 420 300, 480 300 C 620 300, 740 300, 780 300" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 300 335 C 360 335, 420 370, 480 370 C 620 370, 740 390, 780 390" marker-end="url(#arrowhead)"/>
+  <!-- Program & Rules → Engines -->
+  <path class="arrow" d="M 580 160 C 640 200, 720 240, 780 280" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 580 160 C 640 220, 720 330, 780 380" marker-end="url(#arrowhead)"/>
+  <!-- Kernel Selector ↔ Engines -->
+  <path class="arrow" d="M 700 355 C 740 340, 760 320, 780 300" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 780 300 C 760 320, 740 340, 700 355" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 700 395 C 740 410, 760 430, 780 440" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 780 440 C 760 420, 740 405, 700 395" marker-end="url(#arrowhead)"/>
+  <!-- Engines ↔ Rust Core -->
+  <path class="arrow" d="M 1030 300 C 1050 300, 1050 195, 1060 195" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 1180 195 C 1190 195, 1100 300, 1030 300" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 1030 400 C 1050 400, 1050 195, 1060 195" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 1180 195 C 1190 195, 1100 400, 1030 400" marker-end="url(#arrowhead)"/>
+  <!-- Engines → ProofTracer -->
+  <path class="arrow" d="M 905 340 C 920 380, 940 470, 960 520" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 905 420 C 930 460, 960 500, 960 520" marker-end="url(#arrowhead)"/>
+  <!-- Benchmarks taps Kernels/Engines -->
+  <path class="arrow" d="M 300 600 C 420 600, 560 410, 700 355" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 300 600 C 420 600, 730 330, 780 300" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 300 600 C 420 600, 760 430, 780 440" marker-end="url(#arrowhead)"/>
+
+  <!-- Gradient flow arrows (dashed) -->
+  <!-- Engines → Facts (gradients) -->
+  <path class="arrow-grad" d="M 905 340 C 720 340, 520 335, 300 335" marker-end="url(#arrowhead-green)"/>
+  <path class="arrow-grad" d="M 905 420 C 720 420, 520 345, 300 335" marker-end="url(#arrowhead-green)"/>
+  <!-- Engines → Perception (gradients) -->
+  <path class="arrow-grad" d="M 860 280 C 700 220, 420 200, 190 190" marker-end="url(#arrowhead-green)"/>
+  <path class="arrow-grad" d="M 860 420 C 700 360, 420 220, 190 190" marker-end="url(#arrowhead-green)"/>
+
+  <!-- Future path (dotted) Soft Unification ↔ Program & Rules -->
+  <path class="arrow-future" d="M 580 220 C 600 205, 600 175, 580 160" marker-end="url(#arrowhead-gray)"/>
+  <path class="arrow-future" d="M 580 160 C 600 175, 600 205, 580 220" marker-end="url(#arrowhead-gray)"/>
+
+  <!-- Tests/CI monitors Engines/Kernels -->
+  <path class="arrow-monitor" d="M 590 600 C 620 570, 670 520, 700 395" marker-end="url(#arrowhead-gray)"/>
+  <path class="arrow-monitor" d="M 590 600 C 650 560, 760 320, 780 300" marker-end="url(#arrowhead-gray)"/>
+  <path class="arrow-monitor" d="M 590 600 C 650 560, 760 430, 780 440" marker-end="url(#arrowhead-gray)"/>
+
+  <!-- Labels inside nodes for extra clarity -->
+  <text class="small" x="498" y="330">density & backend dispatch</text>
+  <text class="small" x="792" y="292">forward-chaining</text>
+  <text class="small" x="792" y="392">equilibrium solve</text>
+
+</svg>

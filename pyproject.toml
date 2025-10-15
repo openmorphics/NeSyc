@@ -1,0 +1,47 @@
+[build-system]
+requires = ["maturin>=1,<2"]
+build-backend = "maturin"
+
+[project]
+name = "neurosym"
+version = "0.1.0"
+description = "Differentiable neuro-symbolic reasoning scaffold with Rust-accelerated kernels"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "NeuroSym Devs" }]
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=7",
+  "pytest-cov",
+  "mypy",
+  "ruff",
+  "black",
+  "pre-commit",
+  "ipykernel",
+]
+
+[tool.maturin]
+# Build the Python extension from the ffi crate
+manifest-path = "crates/neurosym-ffi/Cargo.toml"
+python-source = "src"
+bindings = "pyo3"
+# The extension module name comes from the [lib] name in the ffi Cargo.toml
+
+[tool.ruff]
+line-length = 100
+extend-select = ["E", "F", "I", "UP"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+strict = false
+
+[tool.pytest.ini_options]
+addopts = "-q"

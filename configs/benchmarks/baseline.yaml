@@ -1,0 +1,13 @@
+tasks:
+  - name: reachability_small_dense
+    engine: unrolled
+    size: 128
+    density: 0.02
+    steps: 16
+    repeats: 3
+  - name: reachability_medium_sparse
+    engine: unrolled
+    size: 2048
+    density: 0.001
+    steps: 32
+    repeats: 3

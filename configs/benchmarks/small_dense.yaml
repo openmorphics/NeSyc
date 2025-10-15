@@ -1,0 +1,36 @@
+# Lightweight config for dense kernel + unrolled engine benchmark
+task: both  # kernel | engine | both
+sizes:
+  X: 128
+  Z: 128
+  Y: 128
+# For dense, set high probabilities to create fully dense-ish tensors
+sparsity:
+  p_r: 1.0
+  p_s: 1.0
+
+engine: unrolled  # unrolled | implicit
+
+# Unrolled-specific knobs (read by make_engine as top-level)
+max_steps: 32
+tol: 1e-6
+
+# Implicit engine section is included for shape compatibility; ignored when engine=unrolled
+implicit:
+  solver: anderson
+  anderson_m: 5
+  anderson_damping: 1.0
+  max_iters: 200
+  tol: 1e-6
+  lin_solve: neumann
+  max_lin_iters: 64
+  lin_tol: 1e-6
+  lin_damping: 1.0
+
+kernels:
+  selection: auto        # auto | dense | sparse
+  sparse_threshold: 0.05 # cutoff used when selection=auto
+
+trials: 5
+dtype: float32
+device: cpu

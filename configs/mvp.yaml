@@ -1,0 +1,33 @@
+engine: unrolled
+kernels:
+  selection: auto
+  backend: auto  # python|rust|auto
+  sparse_threshold: 0.05
+semantics:
+  and: product
+  or: probabilistic_sum
+quantifiers:
+  exists:
+    kind: lse
+    tau: 1.0
+  forall:
+    kind: product
+
+implicit:
+  solver: anderson
+  max_iters: 200
+  tol: 1e-6
+  anderson_m: 5
+  anderson_damping: 1.0
+  lin_solve: neumann
+  max_lin_iters: 64
+  lin_tol: 1e-6
+  lin_damping: 1.0
+
+# Soft unification prototype configuration (non-invasive)
+unification:
+  mode: "exact"  # or "soft"
+  similarity: "cosine"
+  tau: 10.0
+  sigma: 0.5
+  predicate_weight: 1.0

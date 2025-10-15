@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="100%" height="100%" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" preserveAspectRatio="xMidYMid meet">
+  <title id="title">IR Lowering Pipeline: Logic → Tensor → Execution with example ancestor rule</title>
+  <desc id="desc">Three-lane diagram showing progressive lowering from a high-level logic dialect to a mid-level tensor dialect and into a low-level execution dialect. The example rule ancestor(X,Y) :- ancestor(X,Z) ∧ parent(Z,Y) lowers to a typed tensor join on Z followed by probabilistic OR aggregation over Z, then dispatches to PyTorch or optional Rust-accelerated kernels. Callouts mark optimization sites including typed sparse joins, backend selection, and Anderson acceleration within the implicit engine.</desc>
+  <defs>
+    <style><![CDATA[
+      .bg { fill: #ffffff; }
+      .lane-rect { fill: #f8fafc; stroke: #e5e7eb; stroke-width: 1.5; rx: 12; ry: 12; }
+      .lane-title { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 18px; fill: #111827; font-weight: 700; }
+      .node { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 10; ry: 10; }
+      .node-strong { fill: #eef2ff; stroke: #a5b4fc; stroke-width: 2; rx: 10; ry: 10; }
+      .title { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 16px; fill: #111827; font-weight: 600; }
+      .label { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; fill: #111827; }
+      .small { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #374151; }
+      .arrow { stroke: #2563eb; stroke-width: 2.5; fill: none; }
+      .dashed { stroke-dasharray: 6 6; }
+      .callout { fill: #fff7ed; stroke: #fdba74; stroke-width: 2; rx: 8; ry: 8; }
+      .callout-title { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; fill: #9a3412; font-weight: 700; }
+      .note { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #6b7280; }
+    ]]></style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" x="0" y="0" width="1200" height="800" rx="12" ry="12" stroke="#e5e7eb" stroke-width="1"/>
+
+  <!-- Lane containers -->
+  <g transform="translate(30,70)">
+    <rect class="lane-rect" x="0" y="0" width="360" height="660"/>
+    <text class="lane-title" x="16" y="32">High-level Logic dialect</text>
+  </g>
+  <g transform="translate(420,70)">
+    <rect class="lane-rect" x="0" y="0" width="360" height="660"/>
+    <text class="lane-title" x="16" y="32">Mid-level Tensor dialect</text>
+  </g>
+  <g transform="translate(810,70)">
+    <rect class="lane-rect" x="0" y="0" width="360" height="660"/>
+    <text class="lane-title" x="16" y="32">Low-level Execution dialect</text>
+  </g>
+
+  <!-- LOGIC LANE CONTENT -->
+  <g transform="translate(50,140)">
+    <rect class="node-strong" x="0" y="0" width="320" height="140"/>
+    <text class="title" x="14" y="28">Rule</text>
+    <text class="label" x="14" y="58">ancestor(X, Y) :-</text>
+    <text class="label" x="34" y="82">ancestor(X, Z) ∧ parent(Z, Y)</text>
+    <text class="small" x="14" y="112">Positive Horn clause; recursion via ancestor</text>
+  </g>
+
+  <g transform="translate(50,320)">
+    <rect class="node" x="0" y="0" width="320" height="100"/>
+    <text class="title" x="14" y="28">Typing and domains</text>
+    <text class="small" x="14" y="54">X,Y,Z ∈ Person; ancestor, parent ⊆ Person×Person</text>
+  </g>
+
+  <!-- TENSOR LANE CONTENT -->
+  <g transform="translate(440,140)">
+    <rect class="node-strong" x="0" y="0" width="320" height="90"/>
+    <text class="title" x="14" y="28">Join</text>
+    <text class="label" x="14" y="56">tensor.join(ancestor, parent; on=Z)</text>
+  </g>
+
+  <g transform="translate(440,250)">
+    <rect class="node" x="0" y="0" width="320" height="80"/>
+    <text class="title" x="14" y="28">Projection</text>
+    <text class="label" x="14" y="56">project to (X, Y)</text>
+  </g>
+
+  <g transform="translate(440,350)">
+    <rect class="node" x="0" y="0" width="320" height="100"/>
+    <text class="title" x="14" y="28">Aggregation</text>
+    <text class="label" x="14" y="56">aggregate over Z → prob_or</text>
+    <text class="small" x="14" y="80">Semantics: a + b − ab across Z</text>
+  </g>
+
+  <g transform="translate(440,470)">
+    <rect class="node" x="0" y="0" width="320" height="110"/>
+    <text class="title" x="14" y="28">Representation & planning</text>
+    <text class="small" x="14" y="54">options: dense / sparse</text>
+    <text class="small" x="14" y="74">typed blocks (Person×Person)</text>
+    <text class="small" x="14" y="94">join ordering and kernel selection</text>
+  </g>
+
+  <!-- EXECUTION LANE CONTENT -->
+  <g transform="translate(830,130)">
+    <rect class="node-strong" x="0" y="0" width="320" height="110"/>
+    <text class="title" x="14" y="28">PyTorch kernels</text>
+    <text class="label" x="14" y="56">compose_binary_dense(...)</text>
+    <text class="label" x="14" y="80">compose_binary_sparse(...)</text>
+    <text class="small" x="14" y="100">device placement, determinism options</text>
+  </g>
+
+  <g transform="translate(830,260)">
+    <rect class="node" x="0" y="0" width="320" height="120"/>
+    <text class="title" x="14" y="28">Rust acceleration (optional)</text>
+    <text class="label" x="14" y="56">python.compose_binary_dense_rust()</text>
+    <text class="label" x="14" y="80">python.compose_binary_sparse_rust()</text>
+    <text class="small" x="14" y="104">FFI bridge, parity tests with PyTorch</text>
+  </g>
+
+  <g transform="translate(830,400)">
+    <rect class="node" x="0" y="0" width="320" height="120"/>
+    <text class="title" x="14" y="28">Engine interface</text>
+    <text class="label" x="14" y="56">UnrolledEngine step: join→project→prob_or</text>
+    <text class="label" x="14" y="80">ImplicitEngine equilibrium update f(X)</text>
+    <text class="small" x="14" y="104">proof hooks and tracing</text>
+  </g>
+
+  <!-- FLOW ARROWS -->
+  <path class="arrow" d="M 370 210 C 400 210, 420 200, 440 185" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 600 230 C 660 230, 760 190, 830 180" marker-end="url(#arrowhead)"/>
+  <path class="arrow" d="M 600 400 C 660 400, 760 330, 830 320" marker-end="url(#arrowhead)"/>
+
+  <!-- CALLOUTS -->
+  <g transform="translate(455,610)">
+    <rect class="callout" x="0" y="0" width="300" height="90"/>
+    <text class="callout-title" x="12" y="26">Optimization site</text>
+    <text class="small" x="12" y="50">Typed sparse joins; block layouts reduce memory and compute</text>
+    <text class="small" x="12" y="70">Cost-based join ordering in tensor dialect</text>
+  </g>
+  <path class="arrow dashed" d="M 600 560 C 600 590, 590 600, 590 610" />
+
+  <g transform="translate(850,540)">
+    <rect class="callout" x="0" y="0" width="300" height="80"/>
+    <text class="callout-title" x="12" y="26">Backend selection</text>
+    <text class="small" x="12" y="50">Dispatch: PyTorch vs Rust-accelerated kernels</text>
+  </g>
+  <path class="arrow dashed" d="M 980 520 C 980 530, 980 540, 980 540" />
+
+  <g transform="translate(60,520)">
+    <rect class="callout" x="0" y="0" width="300" height="90"/>
+    <text class="callout-title" x="12" y="26">Implicit acceleration</text>
+    <text class="small" x="12" y="50">Anderson acceleration in ImplicitEngine</text>
+    <text class="small" x="12" y="70">Affects convergence, not logical semantics</text>
+  </g>
+  <path class="arrow dashed" d="M 360 560 C 500 520, 820 460, 980 440" />
+
+  <!-- NOTES -->
+  <text class="note" x="50" y="52">Lowering preserves typing and semantics across dialects</text>
+  <text class="note" x="50" y="780">Solid arrows: data/operation lowering; dashed arrows: optimization guidance</text>
+</svg>

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Python deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install maturin pytest numpy pre-commit ruff black mypy
+
+      - name: Install PyTorch (CPU)
+        run: |
+          python -m pip install -U torch || python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Build and develop-install Rust extension
+        run: |
+          python -m maturin develop -m crates/neurosym-ffi/Cargo.toml --release
+
+      - name: Lint and type-check
+        run: |
+          pre-commit run --all-files
+          ruff --format=github .
+          black --check .
+          mypy --version
+
+      - name: Run tests
+        run: |
+          pytest -q
+
+
+  wheels:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-13, macos-14]
+        python-version: ["3.9", "3.11"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Build wheels via maturin
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          manylinux: auto
+          args: --release -m crates/neurosym-ffi/Cargo.toml
+
+      - name: Upload wheels
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: target/wheels/*.whl
