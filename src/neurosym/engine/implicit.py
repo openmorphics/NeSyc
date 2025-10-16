@@ -478,7 +478,7 @@ class ImplicitEngine:
                 if res <= self.tol:
                     self.last_iters = it + 1
                     self.last_residual = res
-                    return y, self.last_iters, self.last_residual
+                    return x, self.last_iters, self.last_residual
 
                 if it == 0 or anderson_disabled:
                     x_next = y
@@ -556,7 +556,7 @@ class ImplicitEngine:
             if res <= self.tol or delta <= self.tol:
                 self.last_iters = it + 1
                 self.last_residual = min(res, delta)
-                return y, self.last_iters, self.last_residual
+                return x, self.last_iters, self.last_residual
             if not torch.isfinite(y).all():
                 break
             if delta > last_delta * 5.0:
