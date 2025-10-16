@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "created_at": "2025-10-15T18:15:31Z",
+  "config": {
+    "task": "both",
+    "sizes": {
+      "X": 128,
+      "Z": 128,
+      "Y": 128
+    },
+    "sparsity": {
+      "p_r": 1.0,
+      "p_s": 1.0
+    },
+    "engine": "unrolled",
+    "implicit": {
+      "solver": "anderson",
+      "anderson_m": 5,
+      "anderson_damping": 1.0,
+      "max_iters": 200,
+      "tol": "1e-6",
+      "lin_solve": "neumann",
+      "max_lin_iters": 64,
+      "lin_tol": "1e-6",
+      "lin_damping": 1.0
+    },
+    "kernels": {
+      "selection": "auto",
+      "sparse_threshold": 0.05
+    },
+    "trials": 5,
+    "dtype": "float32",
+    "device": "cpu",
+    "seed": 123
+  },
+  "engine": {
+    "trials": [
+      {
+        "time_s": 0.010608708999999994,
+        "iterations": 2,
+        "converged": true,
+        "residual": 0.0,
+        "tol": 1e-06,
+        "kernel_selection": "auto",
+        "sparse_threshold": 0.05
+      },
+      {
+        "time_s": 0.008716917000000102,
+        "iterations": 2,
+        "converged": true,
+        "residual": 0.0,
+        "tol": 1e-06,
+        "kernel_selection": "auto",
+        "sparse_threshold": 0.05
+      },
+      {
+        "time_s": 0.009652333000000013,
+        "iterations": 2,
+        "converged": true,
+        "residual": 0.0,
+        "tol": 1e-06,
+        "kernel_selection": "auto",
+        "sparse_threshold": 0.05
+      },
+      {
+        "time_s": 0.00806841700000005,
+        "iterations": 2,
+        "converged": true,
+        "residual": 0.0,
+        "tol": 1e-06,
+        "kernel_selection": "auto",
+        "sparse_threshold": 0.05
+      },
+      {
+        "time_s": 0.008719500000000213,
+        "iterations": 2,
+        "converged": true,
+        "residual": 0.0,
+        "tol": 1e-06,
+        "kernel_selection": "auto",
+        "sparse_threshold": 0.05
+      }
+    ],
+    "summary": {
+      "mean_time_s": 0.009153175200000075,
+      "std_time_s": 0.000990307136810648
+    }
+  },
+  "kernel": {
+    "dense": {
+      "trials": [
+        {
+          "time_s": 0.004482708000000057
+        },
+        {
+          "time_s": 0.00522525000000007
+        },
+        {
+          "time_s": 0.005323250000000002
+        },
+        {
+          "time_s": 0.004388958000000054
+        },
+        {
+          "time_s": 0.004234917000000005
+        }
+      ],
+      "summary": {
+        "mean_time_s": 0.004731016600000038,
+        "std_time_s": 0.0005049215566647955
+      }
+    },
+    "sparse": {
+      "trials": [
+        {
+          "time_s": 0.010814582999999933
+        },
+        {
+          "time_s": 0.010550416999999923
+        },
+        {
+          "time_s": 0.01005420800000012
+        },
+        {
+          "time_s": 0.010128165999999883
+        },
+        {
+          "time_s": 0.010343957999999986
+        }
+      ],
+      "summary": {
+        "mean_time_s": 0.01037826639999997,
+        "std_time_s": 0.00031174874799952965
+      }
+    }
+  }
+}

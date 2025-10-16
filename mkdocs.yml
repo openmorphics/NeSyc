@@ -1,0 +1,35 @@
+site_name: Neuro-Symbolic Reasoning Scaffold
+docs_dir: docs
+# repo_url can be set automatically if desired; omitted by default
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.expand
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python: {}
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - codehilite
+  - footnotes
+  - pymdownx.superfences
+  - pymdownx.details
+
+nav:
+  - Overview: index.md
+  - Getting Started: getting-started.md
+  - Architecture: architecture.md
+  - E-Graphs (Prototype): egraph.md
+  - Rust Core: rust-core.md
+  - Benchmarks: benchmarks.md
+  - Verification: verification.md
+  - Positioning: positioning.md
+  - API Reference: api.md

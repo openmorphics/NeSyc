@@ -31,3 +31,8 @@ unification:
   tau: 10.0
   sigma: 0.5
   predicate_weight: 1.0
+
+# Causal interventions (informative; engines accept programmatic InterventionSet)
+causal:
+  interventions: []  # purely informative placeholder; programmatic tests supply InterventionSet
+  enabled: false

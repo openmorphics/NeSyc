@@ -10,6 +10,7 @@ except Exception:  # pragma: no cover
 from neurosym.logic.program import Program, CopyRule, ComposeRule
 from neurosym.logic import semiring
 from neurosym.kernels import compose_binary_select
+from neurosym.logic.causal import InterventionSet, apply_interventions
 
 
 def _ensure_torch() -> None:
@@ -29,12 +30,13 @@ class UnrolledEngine:
       - Join over Z uses probabilistic sum across Z of the pairwise products:
           contrib[i,j] = 1 - prod_z (1 - Left[i,z] * Right[z,j])
     """
-    def __init__(self, max_steps: int = 32, tol: float = 1e-6, kernel_selection: str = "auto", sparse_threshold: float = 0.05) -> None:
+    def __init__(self, max_steps: int = 32, tol: float = 1e-6, kernel_selection: str = "auto", sparse_threshold: float = 0.05, interventions: "InterventionSet | None" = None) -> None:
         _ensure_torch()
         self.max_steps = int(max_steps)
         self.tol = float(tol)
         self.kernel_selection = str(kernel_selection)
         self.sparse_threshold = float(sparse_threshold)
+        self.interventions = interventions
         # Lightweight diagnostics populated after forward() runs
         self.last_stats = {}
 
@@ -69,13 +71,24 @@ class UnrolledEngine:
                 raise TypeError(f"Unknown rule type: {type(rule)}")
         return new_store
 
-    def forward(self, program: Program, device: "torch.device | None" = None, dtype: "torch.dtype | None" = None) -> Dict[str, "torch.Tensor"]:
+    def forward(self, program: Program, device: "torch.device | None" = None, dtype: "torch.dtype | None" = None, interventions: "InterventionSet | None" = None) -> Dict[str, "torch.Tensor"]:
         store = program.empty_store(device=device, dtype=dtype)
+        # Materialize interventions masks/values once (device/dtype aligned)
+        eff_interv = interventions if interventions is not None else self.interventions
+        masks = None
+        values = None
+        overridden_count = 0
+        if eff_interv is not None:
+            masks = eff_interv.masks_for(store)
+            values = eff_interv.values_for(store)
+            overridden_count = int(sum(int(m.sum().item()) for m in masks.values()))
         # Initialize derived predicates to at least their base facts via CopyRule if present
         prev_delta = None
         iters = 0
         for it in range(self.max_steps):
             next_store = self.step(program, store)
+            if masks is not None and values is not None:
+                next_store = apply_interventions(next_store, masks, values)
             # Early stopping by max absolute diff across all predicates
             deltas = []
             for name in program.predicate_shapes.keys():
@@ -94,6 +107,7 @@ class UnrolledEngine:
                     "tol": float(self.tol),
                     "kernel_selection": str(self.kernel_selection),
                     "sparse_threshold": float(self.sparse_threshold),
+                    "interventions": int(overridden_count),
                 }
                 return next_store
             store = next_store
@@ -107,5 +121,6 @@ class UnrolledEngine:
             "tol": float(self.tol),
             "kernel_selection": str(self.kernel_selection),
             "sparse_threshold": float(self.sparse_threshold),
+            "interventions": int(overridden_count),
         }
         return store

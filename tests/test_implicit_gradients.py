@@ -111,7 +111,7 @@ def test_gradcheck_implicit_equilibrium_cpu_double():
             tol=1e-9,
             solver="anderson",
             anderson_m=5,
-            lin_solve="neumann",
+            lin_solve="cg_normal",
             max_lin_iters=128,
             lin_tol=1e-9,
         )

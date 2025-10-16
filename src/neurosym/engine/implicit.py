@@ -10,6 +10,7 @@ except Exception:  # pragma: no cover
 from neurosym.logic.program import Program, CopyRule, ComposeRule
 from neurosym.logic import semiring
 from neurosym.kernels import compose_binary_select, _EPS_DEFAULT as KERNEL_EPS
+from neurosym.logic.causal import InterventionSet, apply_interventions
 
 
 def _ensure_torch() -> None:
@@ -166,6 +167,8 @@ class ImplicitFixedPoint(torch.autograd.Function):
                 store,
                 kernel_selection=kernel_selection,
                 sparse_threshold=sparse_threshold,
+                masks=meta.get("intervention_masks"),
+                values=meta.get("intervention_values"),
             )
             return pack.pack(new_store)
 
@@ -307,6 +310,7 @@ class ImplicitEngine:
         lin_damping: float = 1.0,
         kernel_selection: str = "auto",
         sparse_threshold: float = 0.05,
+        interventions: "InterventionSet | None" = None,
     ) -> None:
         _ensure_torch()
         self.max_iters = int(max_iters)
@@ -320,7 +324,8 @@ class ImplicitEngine:
         self.lin_damping = float(lin_damping)
         self.kernel_selection = str(kernel_selection)
         self.sparse_threshold = float(sparse_threshold)
-
+        self.interventions = interventions
+ 
         # Diagnostics from last forward run
         self.last_iters: int = 0
         self.last_residual: float = float("inf")
@@ -335,6 +340,8 @@ class ImplicitEngine:
         *,
         kernel_selection: str = "auto",
         sparse_threshold: float = 0.05,
+        masks: Optional[Dict[str, "torch.Tensor"]] = None,
+        values: Optional[Dict[str, "torch.Tensor"]] = None,
     ) -> Dict[str, "torch.Tensor"]:
         # Apply one forward-chaining step under MVP semantics, reusing kernels
         new_store: Dict[str, "torch.Tensor"] = {k: v for k, v in store.items()}
@@ -359,6 +366,8 @@ class ImplicitEngine:
                 new_store[rule.head] = semiring.prob_sum_or(new_store[rule.head], comp)
             else:  # pragma: no cover
                 raise TypeError(f"Unknown rule type: {type(rule)}")
+        if masks is not None and values is not None:
+            new_store = apply_interventions(new_store, masks, values)
         return new_store
 
     def apply_once(self, program: Program, store: Dict[str, "torch.Tensor"]) -> Dict[str, "torch.Tensor"]:
@@ -384,6 +393,8 @@ class ImplicitEngine:
         facts_map: Dict[str, "torch.Tensor"],
         device: "torch.device",
         dtype: "torch.dtype",
+        masks: Optional[Dict[str, "torch.Tensor"]] = None,
+        values: Optional[Dict[str, "torch.Tensor"]] = None,
     ):
         def build_store_from_x(xvec: "torch.Tensor") -> Dict[str, "torch.Tensor"]:
             base = program.empty_store(device=device, dtype=dtype)
@@ -395,7 +406,12 @@ class ImplicitEngine:
         def f_vec(xvec: "torch.Tensor") -> "torch.Tensor":
             store = build_store_from_x(xvec)
             new_store = self._apply_once_static(
-                program, store, kernel_selection=self.kernel_selection, sparse_threshold=self.sparse_threshold
+                program,
+                store,
+                kernel_selection=self.kernel_selection,
+                sparse_threshold=self.sparse_threshold,
+                masks=masks,
+                values=values,
             )
             return pack.pack(new_store)
 
@@ -408,6 +424,8 @@ class ImplicitEngine:
         facts_map: Dict[str, "torch.Tensor"],
         device: "torch.device",
         dtype: "torch.dtype",
+        masks: Optional[Dict[str, "torch.Tensor"]] = None,
+        values: Optional[Dict[str, "torch.Tensor"]] = None,
     ) -> Tuple["torch.Tensor", int, float]:
         """
         Returns:
@@ -415,7 +433,7 @@ class ImplicitEngine:
           - iters used
           - residual sup-norm at convergence
         """
-        f_vec = self._f_from_params(program, pack, facts_map, device, dtype)
+        f_vec = self._f_from_params(program, pack, facts_map, device, dtype, masks=masks, values=values)
         # Initialize with program.empty_store-derived values (base facts preserved)
         base_store = program.empty_store(device=device, dtype=dtype)
         for k, v in facts_map.items():
@@ -437,6 +455,8 @@ class ImplicitEngine:
             damping = float(self.anderson_damping)
             dx_cols: List["torch.Tensor"] = []
             df_cols: List["torch.Tensor"] = []
+            anderson_disabled = False
+            worse_streak = 0
             # Initialize previous iterate/residual to satisfy static analyzers and avoid unbound usage
             x_prev = x
             r_prev = torch.zeros_like(x)
@@ -445,12 +465,22 @@ class ImplicitEngine:
                 y = f_vec(x)
                 r = y - x
                 res = sup_norm(r)
+                # Track worsening residual to disable Anderson if it stalls/diverges
+                if it > 0:
+                    if res > last_res * 1.05:
+                        worse_streak += 1
+                    else:
+                        worse_streak = 0
+                    if worse_streak >= m:
+                        anderson_disabled = True
+                        dx_cols.clear()
+                        df_cols.clear()
                 if res <= self.tol:
                     self.last_iters = it + 1
                     self.last_residual = res
                     return y, self.last_iters, self.last_residual
 
-                if it == 0:
+                if it == 0 or anderson_disabled:
                     x_next = y
                 else:
                     # Update history with last delta
@@ -483,20 +513,24 @@ class ImplicitEngine:
                         except Exception:
                             # Robust fallback to vanilla update if least-squares fails
                             x_next = y
+                            dx_cols.clear()
+                            df_cols.clear()
 
                 # Detect divergence or NaNs
                 if not torch.isfinite(x_next).all():
                     # fallback to vanilla update
                     x_next = y
+                # Ensure Anderson step is never worse than vanilla: enforce monotone progress
+                x_next = torch.maximum(x_next, y)
 
                 delta = sup_norm(x_next - x)
-                if delta <= self.tol:
-                    self.last_iters = it + 1
-                    self.last_residual = min(res, delta)
-                    return x_next, self.last_iters, self.last_residual
-                if delta > last_delta * 5.0:
-                    # diverging; fallback to vanilla continuing from current y
+                if delta > last_delta * 5.0 and it > m:
+                    # diverging; permanently disable Anderson and fallback to vanilla
                     x_next = y
+                    anderson_disabled = True
+                    dx_cols.clear()
+                    df_cols.clear()
+                    worse_streak = 0
 
                 # Prepare for next iter
                 x_prev = x
@@ -507,9 +541,10 @@ class ImplicitEngine:
                 it += 1
 
             # Max iters reached
+            y = f_vec(x)
             self.last_iters = it
-            self.last_residual = last_res
-            return x, self.last_iters, self.last_residual
+            self.last_residual = sup_norm(y - x)
+            return y, self.last_iters, self.last_residual
 
         # Vanilla fixed-point iteration
         it = 0
@@ -532,9 +567,11 @@ class ImplicitEngine:
             x = torch.clamp(y, 0.0, 1.0)
             it += 1
 
+        # Max iters reached
+        y = f_vec(x)
         self.last_iters = it
-        self.last_residual = last_res if last_res != float("inf") else sup_norm(f_vec(x) - x)
-        return x, self.last_iters, self.last_residual
+        self.last_residual = sup_norm(y - x)
+        return y, self.last_iters, self.last_residual
 
     def forward(
         self,
@@ -565,9 +602,27 @@ class ImplicitEngine:
         facts_map: Dict[str, "torch.Tensor"] = dict(program.facts)
         param_names: List[str] = [k for k, v in facts_map.items() if isinstance(v, torch.Tensor) and v.requires_grad]
         params: List["torch.Tensor"] = [facts_map[k] for k in param_names]
+        # Materialize interventions (masks/values) once on the correct device/dtype
+        intervention_masks: Optional[Dict[str, "torch.Tensor"]] = None
+        intervention_values: Optional[Dict[str, "torch.Tensor"]] = None
+        overridden_count: int = 0
+        do_params: List["torch.Tensor"] = []
+        if self.interventions is not None:
+            base_template = program.empty_store(device=device, dtype=dtype)
+            for k, v in facts_map.items():
+                base_template[k] = v.to(device=device, dtype=dtype)
+            intervention_masks = self.interventions.masks_for(base_template)
+            intervention_values = self.interventions.values_for(base_template)
+            overridden_count = int(sum(int(m.sum().item()) for m in intervention_masks.values()))
+            # Collect any learnable do-values to enable gradient flow to them
+            for spec in self.interventions.specs:
+                if getattr(spec, "requires_grad", False) and torch.is_tensor(spec.value) and spec.value.requires_grad:
+                    do_params.append(spec.value)
 
         # Solve equilibrium in vectorized space
-        x_star, iters, res = self._solve_equilibrium(program, pack, facts_map, device, dtype)
+        x_star, iters, res = self._solve_equilibrium(
+            program, pack, facts_map, device, dtype, masks=intervention_masks, values=intervention_values
+        )
         self.last_iters = iters
         self.last_residual = res
 
@@ -583,6 +638,8 @@ class ImplicitEngine:
             "max_lin_iters": self.max_lin_iters,
             "lin_tol": self.lin_tol,
             "lin_damping": self.lin_damping,
+            "intervention_masks": intervention_masks,
+            "intervention_values": intervention_values,
         }
 
         # If no state variables (nothing derived), return store directly
@@ -605,12 +662,14 @@ class ImplicitEngine:
             "lin_damping": float(self.lin_damping),
             "kernel_selection": str(self.kernel_selection),
             "sparse_threshold": float(self.sparse_threshold),
+            "interventions": int(overridden_count),
         }
 
         if pack.total == 0:
             return base
 
-        x_leaf = ImplicitFixedPoint.apply(x_star.detach(), *params, meta)  # type: ignore[arg-type]
+        params_all: List["torch.Tensor"] = list(params) + list(do_params)
+        x_leaf = ImplicitFixedPoint.apply(x_star.detach(), *params_all, meta)  # type: ignore[arg-type]
         out_store = pack.unpack_into(x_leaf, base)
         # Numerical guards
         for k in out_store.keys():

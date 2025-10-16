@@ -61,7 +61,7 @@ def compose_binary_dense(
     for z in range(Z):
         lz = left_c[:, z].unsqueeze(1)  # [X, 1]
         rz = right_c[z, :].unsqueeze(0)  # [1, Y]
-        contrib = torch.clamp(lz * rz, 0.0, 1.0 - eps)
+        contrib = torch.clamp(lz * rz, 0.0, 1.0)
         # Guard potential tiny negative due to FP errors inside log1p
         sum_log = sum_log + torch.log1p(-contrib)
 
