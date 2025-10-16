@@ -120,8 +120,6 @@ The main engineering risks are solver stability for implicit gradients, sparse k
 10. Conclusion
 By casting logical inference as a differentiable fixed-point computation and coupling it with a compiler-grade IR and verification-first CI, this scaffold aims to provide a trustworthy foundation for scalable neuro-symbolic reasoning. It complements probabilistic and non-monotonic systems and targets tasks where deep recursion, interpretability, and end-to-end trainability are paramount.
 
-Acknowledgments
-We thank the NSAI community for foundational ideas that informed this design.
 
 References
 [1] W. W. Cohen et al., “TensorLog: A differentiable deductive database,” arXiv:1707.05390.
