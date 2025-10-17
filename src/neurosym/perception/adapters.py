@@ -209,8 +209,8 @@ class BinaryRelationAdapter(nn.Module):  # type: ignore[misc]
     The probabilities are computed as sigmoid(alpha * sim).
 
     Notes:
-      - This MVP assumes a single domain for both arguments (same N).
-      - CPU-first and dense; sparse/batched/multi-domain variants can be added later.  # TODO: batching and typed pair domains
+      - Supports single-domain (N×N) and typed pair domains (N×M). For 'embedding', the module may return E [N,D] or a tuple (E_left [N,D], E_right [M,D]) for asymmetric composition.
+      - CPU-first and dense; in 'pairwise' mode, batched logits [B, N, M] are supported by forward() while to_store requires unbatched [N, M].
     """
 
     def __init__(
@@ -236,34 +236,58 @@ class BinaryRelationAdapter(nn.Module):  # type: ignore[misc]
 
     def forward(self, *args, **kwargs) -> "torch.Tensor":
         """
-        Run the underlying module and convert outputs to pairwise probabilities in [0,1] with shape [N,N].
+        Run the underlying module and convert outputs to pairwise probabilities in [0,1].
 
         Returns:
-            probs: Tensor[N, N] in [0,1]
+            probs:
+              - kind="pairwise": Tensor[N, M] or Tensor[B, N, M] if the module returns logits with shape [N, M] or [B, N, M].
+              - kind="embedding": Tensor[N, N] if module returns E [N, D], or Tensor[N, M] if module returns (E_left [N, D], E_right [M, D]).
         """
         _ensure_torch()
-        out: "torch.Tensor" = self.module(*args, **kwargs)
-        if not isinstance(out, torch.Tensor):
-            raise TypeError(f"Module.forward must return a torch.Tensor, got {type(out)}")
+        out = self.module(*args, **kwargs)
+        if isinstance(out, tuple):
+            if self.kind != "embedding" or len(out) != 2:
+                raise TypeError(f"Unexpected tuple output from module for kind={self.kind!r}")
+        elif not isinstance(out, torch.Tensor):
+            raise TypeError(f"Module.forward must return a torch.Tensor (or 2-tuple for 'embedding'), got {type(out)}")
 
         if self.kind == "pairwise":
-            if out.dim() != 2 or out.shape[0] != out.shape[1]:
-                raise ValueError(f"Pairwise kind expects square [N,N] logits, got shape {tuple(out.shape)}")
-            logits = out
-            probs = torch.sigmoid(self.alpha * logits)
+            # Allow rectangular logits [N, M] and batched [B, N, M]
+            if isinstance(out, torch.Tensor) and out.dim() == 2:
+                probs = torch.sigmoid(self.alpha * out)
+            elif isinstance(out, torch.Tensor) and out.dim() == 3:
+                # Batched logits; caller is responsible for interpreting batches
+                probs = torch.sigmoid(self.alpha * out)
+            else:
+                raise ValueError(f"Pairwise kind expects [N,M] or [B,N,M] logits, got shape {tuple(out.shape) if isinstance(out, torch.Tensor) else 'tuple'}")
         else:
             # kind == "embedding"
-            if out.dim() != 2:
-                raise ValueError(f"Embedding kind expects [N, D], got shape {tuple(out.shape)}")
-            E = out
-            if self.similarity == "cosine":
-                if E.shape[1] == 0:
+            if isinstance(out, tuple):
+                El, Er = out
+                if not (isinstance(El, torch.Tensor) and isinstance(Er, torch.Tensor)):
+                    raise TypeError("Embedding kind expects tensors in the returned tuple")
+                if El.dim() != 2 or Er.dim() != 2:
+                    raise ValueError(f"Embedding tuple expects [N,D] and [M,D], got {tuple(El.shape)} and {tuple(Er.shape)}")
+                if El.shape[1] == 0 or Er.shape[1] == 0:
                     raise ValueError("Embedding dimension D must be > 0")
-                Ehat = F.normalize(E, p=2, dim=1, eps=1e-12)
-                sim = Ehat @ Ehat.t()
+                if self.similarity == "cosine":
+                    Ehl = F.normalize(El, p=2, dim=1, eps=1e-12)
+                    Ehr = F.normalize(Er, p=2, dim=1, eps=1e-12)
+                    sim = Ehl @ Ehr.t()
+                else:
+                    # bilinear as dot-product (W = I)
+                    sim = El @ Er.t()
             else:
-                # bilinear as dot-product (W = I)
-                sim = E @ E.t()
+                E: "torch.Tensor" = out
+                if E.dim() != 2:
+                    raise ValueError(f"Embedding kind expects [N, D], got shape {tuple(E.shape)}")
+                if self.similarity == "cosine":
+                    if E.shape[1] == 0:
+                        raise ValueError("Embedding dimension D must be > 0")
+                    Ehat = F.normalize(E, p=2, dim=1, eps=1e-12)
+                    sim = Ehat @ Ehat.t()
+                else:
+                    sim = E @ E.t()
             probs = torch.sigmoid(self.alpha * sim)
 
         # Cache and return unclamped probabilities; to_store will clamp for stability
@@ -272,10 +296,10 @@ class BinaryRelationAdapter(nn.Module):  # type: ignore[misc]
 
     def to_store(self, store: Dict[str, "torch.Tensor"], predicate: str) -> "torch.Tensor":
         """
-        Write a dense [N, N] matrix of probabilities into store[predicate], clamped to (eps, 1-eps).
+        Write a dense [N, M] matrix of probabilities into store[predicate], clamped to (eps, 1-eps).
 
         - If store already has a tensor for the predicate, its device/dtype and shape are validated/used.
-        - Otherwise, the tensor is created on the probs' device/dtype.
+        - Otherwise, the tensor is created/placed on the probs' device/dtype.
 
         Returns:
             The written tensor (still attached to autograd graph).
@@ -284,8 +308,10 @@ class BinaryRelationAdapter(nn.Module):  # type: ignore[misc]
         if self._last_probs is None:
             raise RuntimeError("No probabilities cached. Call forward(...) before to_store(...).")
         probs = self._last_probs
-        if probs.dim() != 2 or probs.shape[0] != probs.shape[1]:
-            raise ValueError(f"Expected square [N,N] probabilities, got shape {tuple(probs.shape)}")
+
+        # Only unbatched writes are supported
+        if not isinstance(probs, torch.Tensor) or probs.dim() != 2:
+            raise ValueError(f"to_store expects unbatched [N,M] probabilities, got shape {tuple(probs.shape) if isinstance(probs, torch.Tensor) else type(probs)}")
 
         if predicate in store:
             base = store[predicate]

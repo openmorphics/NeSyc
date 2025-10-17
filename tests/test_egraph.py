@@ -173,3 +173,27 @@ def test_extract_greedy_is_stable():
     # Deterministic per-root with fixed seed
     assert ext1_a == ext1_b
     assert ext2_a == ext2_b
+
+
+def test_saturate_returns_analysis_metrics():
+   torch.manual_seed(0)
+
+   ops = {"add": 0, "a": 1, "b": 2}
+   cfg = SoftMergeConfig(similarity="cosine", tau=10.0, merge_thresh=1e-6, max_iters=2)
+   eg = EGraph(ops_table=ops, dim=8, merge_cfg=cfg)
+
+   ea = eg.add_enode("a", ())
+   eb = eg.add_enode("b", ())
+   eg.add_enode("add", (ea, eb))
+
+   rule = RewriteRule(
+       lhs=("add", (Var("x"), Var("y"))),
+       rhs=("add", (Var("y"), Var("x"))),
+       commutative=True,
+   )
+
+   stats = eg.saturate([rule], max_iters=2)
+   assert "applied_per_iter" in stats and "analysis_per_iter" in stats and "iters" in stats
+   assert stats["iters"] == len(stats["applied_per_iter"]) == len(stats["analysis_per_iter"])
+   for entry in stats["analysis_per_iter"]:
+       assert "mean_embed_norm" in entry and "mean_soft_weight" in entry

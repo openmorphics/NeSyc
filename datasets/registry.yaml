@@ -1,0 +1,25 @@
+# Schema:
+# - name: string
+# - version: string
+# - license: SPDX identifier
+# - checksum: sha256 of primary artifact
+# - source: URL or repository path
+# - task: short descriptor (e.g., unary-classification, reachability)
+# - splits: {train: N, val: N, test: N}
+
+datasets:
+  - name: perception-bridge
+    version: "1.0.0"
+    license: CC-BY-4.0
+    checksum: "sha256:YOUR_CHECKSUM_HERE"
+    source: "https://example.org/perception-bridge.zip"
+    task: unary-classification
+    splits: {train: 1000, val: 200, test: 300}
+
+  - name: reachability-toy
+    version: "0.1.0"
+    license: CC-BY-4.0
+    checksum: "sha256:YOUR_CHECKSUM_HERE"
+    source: "https://example.org/reachability-toy.zip"
+    task: graph-reachability
+    splits: {train: 100, val: 20, test: 30}

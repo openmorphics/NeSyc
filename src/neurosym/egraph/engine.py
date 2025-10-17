@@ -193,7 +193,9 @@ class EGraph(nn.Module):
         a = self._repr(e1)
         b = self._repr(e2)
         if self.merge_cfg.similarity == "cosine":
-            cos = F.cosine_similarity(a.unsqueeze(0), b.unsqueeze(0), dim=1).squeeze(0)
+            # Use explicit cosine to avoid functional aliasing issues under some linters
+            denom = torch.norm(a) * torch.norm(b) + self._tensor(self.eps)
+            cos = torch.dot(a, b) / denom
             s = torch.sigmoid(self._tensor(self.merge_cfg.tau) * cos)
         elif self.merge_cfg.similarity == "rbf":
             diff = a - b
@@ -226,13 +228,17 @@ class EGraph(nn.Module):
         """
         Iteratively apply rewrites and soft-merge sources with instantiated templates
         while similarity >= merge_thresh.
-        Returns a summary dict with counts per iteration.
+
+        Additionally runs a lightweight e-class analysis after each iteration to
+        refresh class embeddings based on current members/children and report
+        summary metrics. Returns a summary dict with per-iteration counts and analysis.
         """
         cap = int(max_iters) if max_iters is not None else int(self.merge_cfg.max_iters)
         thresh = float(self.merge_cfg.merge_thresh)
         stats_applied: List[int] = []
+        analysis_per_iter: List[Dict[str, float]] = []
 
-        for it in range(cap):
+        for _it in range(cap):
             applied = 0
             # Snapshot of current classes; rules may add more
             eids = list(range(len(self.classes)))
@@ -250,12 +256,36 @@ class EGraph(nn.Module):
                         templ_enode = self._instantiate_rhs_enode(rule.rhs, bind)
                         if templ_enode not in self.classes[eid].nodes:
                             self.classes[eid].nodes.append(templ_enode)
+
+            # Run a simple analysis pass to refresh embeddings and collect metrics
+            with torch.no_grad():
+                norms: List[float] = []
+                weights: List[float] = []
+                for _eid, ecl in enumerate(self.classes):
+                    # Recompute structure-driven representation and cache it
+                    ecl.embedding = self.eclass_embed(_eid)
+                    norms.append(float(torch.norm(ecl.embedding).item()))
+                    weights.append(float(ecl.soft_weight.item()))
+                if norms:
+                    mean_norm = float(sum(norms) / len(norms))
+                else:
+                    mean_norm = 0.0
+                if weights:
+                    mean_soft = float(sum(weights) / len(weights))
+                else:
+                    mean_soft = 0.0
+                analysis_per_iter.append(
+                    {"mean_embed_norm": mean_norm, "mean_soft_weight": mean_soft}
+                )
+
             stats_applied.append(applied)
             if applied == 0:
                 break
+
         return {
             "iters": len(stats_applied),
             "applied_per_iter": stats_applied,
+            "analysis_per_iter": analysis_per_iter,
             "num_classes": len(self.classes),
             "num_nodes": sum(len(c.nodes) for c in self.classes),
         }
@@ -306,7 +336,9 @@ class EGraph(nn.Module):
         def choose_node(eid: int) -> ENode:
             ecl = self.classes[eid]
             eps_t = self._tensor(self.eps)
-            best: Optional[Tuple[float, ENode]] = None
+            best_cost: float = float("inf")
+            best_tie: Tuple[int, ...] | None = None
+            best_node: Optional[ENode] = None
             for n in ecl.nodes:
                 if len(n.children) == 0:
                     cost = float(-torch.log(ecl.soft_weight + eps_t).item())
@@ -315,11 +347,14 @@ class EGraph(nn.Module):
                     cost_children = -torch.log(child_ws + eps_t).mean().item()
                     cost = float(-torch.log(ecl.soft_weight + eps_t).item() + cost_children)
                 tie = (self.ops_table[n.op],) + n.children
-                key = (cost, tie)
-                if (best is None) or (key < (best[0], (self.ops_table[best[1].op],) + best[1].children)):
-                    best = (cost, n)
-            assert best is not None
-            return best[1]
+                key_cost = cost
+                key_tie = tie
+                if best_node is None or (key_cost, key_tie) < (best_cost, best_tie if best_tie is not None else ()):
+                    best_cost = key_cost
+                    best_tie = key_tie
+                    best_node = n
+            assert best_node is not None
+            return best_node
 
         def dfs(eid: int):
             if eid in visited:

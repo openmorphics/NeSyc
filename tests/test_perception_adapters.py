@@ -119,7 +119,7 @@ def test_label_to_entity_mapping_unary():
     store = {}
     out = adapter.to_store(store, "U", domain_size=N)  # [N]
 
-    expected = torch.sigmoid(model.logits.detach()).clamp(EPS, 1 - EPS)
+    expected = torch.sigmoid(model.logits.detach().clone()).clamp(EPS, 1 - EPS)
     # Check mapped indices carry the class probabilities
     for i, eidx in enumerate(mapping):
         assert torch.isclose(out[eidx], expected[i], atol=1e-6), f"Mismatch at entity {eidx}"
@@ -129,4 +129,68 @@ def test_label_to_entity_mapping_unary():
     for j in unused:
         assert out[j] >= EPS - 1e-12 and out[j] <= EPS + 1e-6, f"Unused index {j} not clamped near EPS"
 
+    assert _all_in_01(out)
+
+
+def test_binary_adapter_rectangular_embeddings_grad_flow():
+    torch.manual_seed(0)
+    N, M, D = 4, 6, 3
+
+    class RectEmbedNet(nn.Module):
+        def __init__(self, n: int, m: int, d: int):
+            super().__init__()
+            # Small init to keep logits in a sensitive region for sigmoid
+            self.El = nn.Parameter(0.01 * torch.randn(n, d))
+            self.Er = nn.Parameter(0.01 * torch.randn(m, d))
+
+        def forward(self):
+            # Return asymmetric embeddings (N,D) and (M,D)
+            return self.El, self.Er
+
+    model = RectEmbedNet(N, M, D)
+    adapter = BinaryRelationAdapter(model, kind="embedding", similarity="cosine", alpha=1.0)
+
+    probs = adapter()  # [N, M]
+    assert isinstance(probs, torch.Tensor) and probs.shape == (N, M)
+
+    store = {}
+    out = adapter.to_store(store, "R")
+    assert out.shape == (N, M)
+    assert _all_in_01(out)
+
+    # Backprop through the adapter into model parameters
+    for p in model.parameters():
+        if p.grad is not None:
+            p.grad.zero_()
+    loss = out.mean()
+    loss.backward()
+    nonzero = any(p.grad is not None and torch.any(p.grad != 0) for p in model.parameters())
+    assert nonzero, "Expected nonzero gradients on embedding parameters for rectangular case"
+
+
+def test_pairwise_batched_logits_to_store_requires_unbatched():
+    torch.manual_seed(0)
+    B, N, M = 2, 3, 4
+
+    class PairwiseNet(nn.Module):
+        def forward(self):
+            # Return batched logits [B, N, M]
+            return torch.randn(B, N, M)
+
+    model = PairwiseNet()
+    adapter = BinaryRelationAdapter(model, kind="pairwise")
+
+    probs = adapter()  # [B, N, M]
+    assert isinstance(probs, torch.Tensor) and probs.shape == (B, N, M)
+
+    # to_store should reject batched probabilities
+    import pytest  # local import to avoid changing global imports
+
+    with pytest.raises(ValueError):
+        adapter.to_store({}, "P")
+
+    # Users can manually select a batch slice to write
+    adapter._last_probs = probs[0]
+    out = adapter.to_store({}, "P")
+    assert out.shape == (N, M)
     assert _all_in_01(out)

@@ -10,6 +10,7 @@ theme:
 
 plugins:
   - search
+  - mermaid2
   - mkdocstrings:
       handlers:
         python: {}
@@ -22,6 +23,16 @@ markdown_extensions:
   - footnotes
   - pymdownx.superfences
   - pymdownx.details
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js
+  - https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js
+  - javascripts/katex.js
+
+extra_css:
+  - https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css
 
 nav:
   - Overview: index.md
@@ -32,4 +43,31 @@ nav:
   - Benchmarks: benchmarks.md
   - Verification: verification.md
   - Positioning: positioning.md
+  - Systems / Architecture:
+      - Architecture Overview: architecture.md
+      - Perception Adapters: perception/adapters.md
+      - E-Graph API: egraph/api.md
+      - Kernels (Dense/Sparse/Rust): kernels/dense-sparse-rust.md
+  - Tutorials:
+      - Tutorials Map: tutorials/README.md
+      - Perception Bridge 101: tutorials/perception-bridge-101.md
+      - E-Graph Rewriting 101: tutorials/egraph-rewriting-101.md
+      - Fixed Point & Gradients: tutorials/fixed-point-and-gradients.md
+  - Experiments:
+      - Reproducible Workflows: experiments/reproducible-workflows.md
+      - Ablation Guidelines: experiments/ablation-guidelines.md
+  - Case Studies:
+      - Robotics Navigation: case-studies/robotics-navigation.md
+      - Semantic Scene Understanding: case-studies/semantic-scene-understanding.md
+      - Knowledge Graph Reasoning: case-studies/knowledge-graph-reasoning.md
+  - Comparisons:
+      - Taxonomy: comparisons/taxonomy.md
+      - Baselines: comparisons/baselines.md
+      - Leaderboard: comparisons/leaderboard.md
+  - Blueprints:
+      - Academic Resource Suite: blueprints/academic-suite.md
+  - Theory:
+      - Foundations: theory/foundations.md
+      - Semiring Logic: theory/semiring-logic.md
+      - Implicit Gradients & IFT: theory/implicit-gradients-and-ift.md
   - API Reference: api.md

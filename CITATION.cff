@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "NeuroSym: Differentiable Neuro-Symbolic Reasoning Scaffold"
+version: "0.1.0"
+authors:
+  - name: "NeuroSym Devs"
+license: "Apache-2.0"
+keywords:
+  - neurosymbolic
+  - differentiable reasoning
+  - e-graphs
+  - implicit differentiation
+  - PyTorch
+  - Rust
+abstract: >
+  NeuroSym is a PyTorch-first scaffold for differentiable neuro-symbolic reasoning
+  with typed predicates, semiring connectives, fixed-point evaluation, and optional
+  Rust-accelerated kernels for stabilized LogSumExp and typed-sparse composition.
+preferred-citation:
+  type: software
+  title: "NeuroSym: Differentiable Neuro-Symbolic Reasoning Scaffold"
+  version: "0.1.0"
+  authors:
+    - name: "NeuroSym Devs"

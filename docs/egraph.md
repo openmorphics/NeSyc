@@ -104,3 +104,15 @@ print("Extraction (post-order):", [(n.op, n.children) for n in representative_no
 - Batched pattern matching on GPU for throughput.
 - Learned scorers for cost-based extraction instead of greedy local heuristics.
 - Integration with the logic engine and IR lowering flow once the design settles.
+
+## Stats returned by saturation
+
+Calling `stats = eg.saturate(rules, max_iters=...)` returns a summary dictionary with:
+
+- `iters`: number of outer iterations executed
+- `applied_per_iter`: list with the number of rewrites applied at each iteration
+- `analysis_per_iter`: list of analysis snapshots per iteration, each containing:
+  - `mean_embed_norm`: mean L2 norm of e-class embeddings after refresh
+  - `mean_soft_weight`: mean soft weight across e-classes
+
+These metrics are intended for diagnostics and do not affect forward computation.
