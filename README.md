@@ -18,8 +18,6 @@ Think of it like this:
 
 ## 📐 KEY COMPONENTS AND CONCEPTS
 
-Let’s build intuition and detail around the most important pieces:
-
 ---
 
 ### 1. **Semantics: Logic Meets Real Numbers**
